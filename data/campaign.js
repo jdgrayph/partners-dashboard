@@ -1,5 +1,5 @@
 window.CAMPAIGN = {
-  "activity_through": "2026-11-25T15:25:16.519302+00:00",
+  "activity_through": "2026-12-10T00:50:40.764776+00:00",
   "attribution_model": "last_recorded_campaign_send_v1",
   "campaigns": [
     {
@@ -74,8 +74,8 @@ window.CAMPAIGN = {
     }
   ],
   "data_source": "firestore_retained_campaign_evidence",
-  "documents_read": 760,
-  "generated_at": "2026-11-25T15:25:25.751066+00:00",
+  "documents_read": 807,
+  "generated_at": "2026-12-10T00:50:48.525596+00:00",
   "next_cursor": null,
   "organization_id": "KaHUb5X7tIbJf6sOKk9k",
   "positive_response_classifier": "positive-reply-v1",
