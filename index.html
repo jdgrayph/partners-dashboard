@@ -123,6 +123,7 @@
       gap: 16px;
       margin-bottom: 28px;
     }
+    #engagement-grid[hidden] { display: none; }
     section.card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -147,7 +148,7 @@
     .facts dt { margin: 0; color: var(--muted); font-weight: 600; }
     .facts dd { margin: 0; }
     .bars { display: flex; flex-direction: column; gap: 10px; }
-    .bar-row { display: grid; grid-template-columns: 4.75rem 1fr 2rem; gap: 8px; align-items: center; }
+    .bar-row { display: grid; grid-template-columns: 5.5rem 1fr 3.5rem; gap: 8px; align-items: center; }
     .bar-row span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .track { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
     .fill { height: 100%; background: var(--blue); border-radius: 99px; min-width: 8px; }
@@ -393,7 +394,7 @@
         </svg>
         <div class="product">Partners Mortgage · microsite engagement</div>
       </div>
-      <div class="source">Page views read from the leads page on 9 Dec 2026. Each row is matched to its lead card by microsite URL.</div>
+      <div class="source" id="source-note">Page views read from the leads page on 9 Dec 2026. Each row is matched to its lead card by microsite URL.</div>
     </div>
   </header>
   <main>
@@ -406,22 +407,22 @@
     <p class="lede" id="lede"></p>
     <div class="kpis" id="kpis"></div>
     <div class="note" id="note"></div>
-    <h2 class="section">SMS campaign</h2>
+    <h2 class="section" id="outreach-title">SMS campaign</h2>
     <p class="sub" id="campaign-sub"></p>
     <div class="kpis" id="campaign-kpis"></div>
     <div class="grid">
       <section class="card">
-        <h2>Message delivery</h2>
+        <h2 id="delivery-title">Message delivery</h2>
         <p class="sub" id="delivery-sub"></p>
         <div class="bars" id="delivery"></div>
       </section>
       <section class="card">
-        <h2>Replies and coverage</h2>
+        <h2 id="facts-title">Replies and coverage</h2>
         <p class="sub" id="reply-sub"></p>
         <dl class="facts" id="facts"></dl>
       </section>
     </div>
-    <div class="grid">
+    <div class="grid" id="engagement-grid">
       <section class="card">
         <h2>Views per lead</h2>
         <p class="sub">How many leads sit at each page-view count.</p>
@@ -433,17 +434,19 @@
         <div class="minutes" id="minutes"></div>
       </section>
     </div>
-    <h2 class="section">Outside a single first open</h2>
-    <p class="sub" id="outside-sub"></p>
-    <div class="people" id="people"></div>
-    <h2 class="section">All leads</h2>
+    <div id="outside-block">
+      <h2 class="section">Outside a single first open</h2>
+      <p class="sub" id="outside-sub"></p>
+      <div class="people" id="people"></div>
+    </div>
+    <h2 class="section" id="leads-title">All leads</h2>
     <div class="toolbar">
       <div class="filters" id="filters" role="group" aria-label="Filter leads"></div>
       <input class="search" id="search" type="search" placeholder="Search name or phone" aria-label="Search leads">
     </div>
     <div class="table-wrap">
       <table>
-        <thead>
+        <thead id="lead-head">
           <tr>
             <th><button type="button" data-sort="name">Name</button></th>
             <th><button type="button" data-sort="phone">Phone</button></th>
@@ -460,15 +463,22 @@
   </main>
   <footer id="page-foot"></footer>
   <script src="data/leads.js"></script>
+  <script src="data/leads-12-7.js"></script>
   <script src="data/campaign.js"></script>
   <script>
     const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const DEFAULT_CAMPAIGN_ID = "reporting-partners-pricehubble-9-30";
-    const allLeads = (window.LEADS || []).map(function (row) {
-      return Object.assign({}, row, { when: parseWhen(row.lastAccess) });
-    });
+    const EMAIL_CAMPAIGN_ID = "email-partners-pricehubble-12-7";
+    const SMS_HEAD = "<tr><th><button type=\"button\" data-sort=\"name\">Name</button></th><th><button type=\"button\" data-sort=\"phone\">Phone</button></th><th class=\"num\"><button type=\"button\" data-sort=\"views\">Views</button></th><th><button type=\"button\" data-sort=\"last\">Last access</button></th><th><button type=\"button\" data-sort=\"result\">Import</button></th><th>Microsite</th></tr>";
+    const EMAIL_HEAD = "<tr><th><button type=\"button\" data-sort=\"name\">Name</button></th><th><button type=\"button\" data-sort=\"phone\">Email</button></th><th><button type=\"button\" data-sort=\"last\">Sent</button></th><th><button type=\"button\" data-sort=\"result\">Status</button></th><th>Microsite</th></tr>";
+    function withWhen(rows) {
+      return (rows || []).map(function (row) {
+        return Object.assign({}, row, { when: parseWhen(row.lastAccess) });
+      });
+    }
     const leadsByCampaign = {};
-    leadsByCampaign[DEFAULT_CAMPAIGN_ID] = allLeads;
+    leadsByCampaign[DEFAULT_CAMPAIGN_ID] = withWhen(window.LEADS);
+    leadsByCampaign[EMAIL_CAMPAIGN_ID] = withWhen(window.LEADS_12_7);
 
     function parseWhen(raw) {
       if (!raw || raw === "-") return null;
@@ -521,7 +531,53 @@
       return leadsByCampaign[campaignSelect.value] || [];
     }
 
+    function selectedCampaign() {
+      return campaigns.filter(function (item) { return item.campaign_id === campaignSelect.value; })[0];
+    }
+
+    function campaignChannel(c) {
+      return (c && c.channel) || "sms";
+    }
+
+    function usesEmailList(c) {
+      var channel = campaignChannel(c);
+      return channel === "email" || channel === "sms_email";
+    }
+
+    function comma(n) {
+      return Number(n).toLocaleString("en-US");
+    }
+
+    function emailGroups(leads) {
+      var groups = {};
+      leads.forEach(function (lead) {
+        if (!lead.email) return;
+        var key = lead.email.toLowerCase();
+        if (!groups[key]) groups[key] = lead.result;
+      });
+      var counts = { sent: 0, pending: 0, waiting: 0, failed: 0 };
+      Object.keys(groups).forEach(function (key) {
+        var status = groups[key];
+        if (counts[status] === undefined) counts[status] = 0;
+        counts[status] += 1;
+      });
+      counts.addresses = Object.keys(groups).length;
+      counts.noSite = leads.filter(function (lead) { return lead.result === "no_site"; }).length;
+      counts.noEmail = leads.filter(function (lead) { return lead.result === "no_email"; }).length;
+      var seen = {};
+      var sharedAddresses = {};
+      leads.forEach(function (lead) {
+        if (!lead.email) return;
+        var key = lead.email.toLowerCase();
+        if (seen[key]) sharedAddresses[key] = true;
+        seen[key] = true;
+      });
+      counts.sharedAddresses = Object.keys(sharedAddresses).length;
+      return counts;
+    }
+
     function renderViews() {
+      if (usesEmailList(selectedCampaign())) return renderEmailSummary();
       var leads = currentLeads();
       var once = leads.filter(function (l) { return l.views === 1; });
       var repeat = leads.filter(function (l) { return l.views > 1; });
@@ -627,6 +683,11 @@
     });
 
     function matches(lead) {
+      if (usesEmailList(selectedCampaign())) {
+        if (active !== "all" && lead.result !== active) return false;
+        if (!query) return true;
+        return (lead.name + " " + (lead.email || "") + " " + (lead.street || "")).toLowerCase().indexOf(query) !== -1;
+      }
       if (active === "once" && band(lead) !== "once") return false;
       if (active === "repeat" && band(lead) !== "repeat") return false;
       if (active === "never" && band(lead) !== "never") return false;
@@ -637,7 +698,7 @@
 
     function sortValue(lead) {
       if (sortKey === "name") return lead.name.toLowerCase();
-      if (sortKey === "phone") return lead.phone || "";
+      if (sortKey === "phone") return (lead.email || lead.phone || "").toLowerCase();
       if (sortKey === "views") return lead.views;
       if (sortKey === "result") return lead.result || "";
       if (!lead.when) return 0;
@@ -645,7 +706,16 @@
       return Date.UTC(lead.when.y, lead.when.mo - 1, lead.when.d, lead.when.h, lead.when.mi);
     }
 
+    function statusChip(lead) {
+      if (lead.result === "sent") return '<span class="chip">Sent</span>';
+      if (lead.result === "pending") return '<span class="chip skip">In flight</span>';
+      if (lead.result === "waiting") return '<span class="chip skip">Not sent</span>';
+      if (lead.result === "no_email") return '<span class="chip skip">No email</span>';
+      return '<span class="chip skip">No microsite</span>';
+    }
+
     function render() {
+      if (usesEmailList(selectedCampaign())) return renderEmailRows();
       var shown = currentLeads().filter(matches).sort(function (a, b) {
         var av = sortValue(a), bv = sortValue(b);
         if (av < bv) return -1 * sortDir;
@@ -675,13 +745,27 @@
       active = "all";
       query = "";
       document.getElementById("search").value = "";
+      if (usesEmailList(selectedCampaign())) {
+        sortKey = "last";
+        sortDir = -1;
+      } else {
+        sortKey = "views";
+        sortDir = -1;
+      }
       renderPage();
     });
 
     function renderPage() {
-      var c = campaigns.filter(function (item) { return item.campaign_id === campaignSelect.value; })[0];
+      var c = selectedCampaign();
+      var email = usesEmailList(c);
       document.getElementById("page-title").textContent = c ? c.campaign_name : "Campaign";
       document.title = (c ? c.campaign_name : "Campaign") + " · PriceHubble";
+      document.getElementById("engagement-grid").hidden = email;
+      document.getElementById("outside-block").hidden = email;
+      document.getElementById("lead-head").innerHTML = email ? EMAIL_HEAD : SMS_HEAD;
+      document.getElementById("leads-title").textContent = email ? "Email list" : "All leads";
+      document.getElementById("search").placeholder = email ? "Search name, email, or address" : "Search name or phone";
+      renderSource(c);
       renderViews();
       renderCampaign();
       render();
@@ -689,8 +773,12 @@
 
     function renderCampaign() {
       var report = window.CAMPAIGN;
-      var c = campaigns.filter(function (item) { return item.campaign_id === campaignSelect.value; })[0];
+      var c = selectedCampaign();
       if (!c) return;
+      if (usesEmailList(c)) return renderEmailCampaign(c);
+      document.getElementById("outreach-title").textContent = "SMS campaign";
+      document.getElementById("delivery-title").textContent = "Message delivery";
+      document.getElementById("facts-title").textContent = "Replies and coverage";
       var pct = function (n) { return (n * 100).toFixed(1) + "%"; };
       var parts = function (iso, timeZone, hour12) {
         var bag = {};
@@ -720,7 +808,7 @@
         c.campaign_name + " is a reporting record of a historical send. It did not send new messages. " +
         c.leads_contacted + " of " + c.total_leads + " leads in this export were contacted on " + dateLabel(c.first_sent_at) +
         ", from " + clock(c.first_sent_at) + " to " + clock(c.last_sent_at) +
-        ". Figures include activity through " + dateLabel(report.activity_through) + ", " + clock(report.activity_through) + ".";
+        ". Figures include activity through " + dateLabel(c.activity_through || report.activity_through) + ", " + clock(c.activity_through || report.activity_through) + ".";
       var campaignKpis = [
         ["Leads", c.total_leads],
         ["Contacted, " + pct(c.contact_rate), c.leads_contacted],
@@ -771,7 +859,199 @@
       }).join("");
       document.getElementById("page-foot").textContent =
         "Page views are the figure shown on each lead card for " + c.campaign_name +
-        ". Campaign figures include activity through " + dateLabel(report.activity_through) + ", " + clock(report.activity_through) + ".";
+        ". Campaign figures include activity through " + dateLabel(c.activity_through || report.activity_through) + ", " + clock(c.activity_through || report.activity_through) + ".";
+    }
+
+    function formatLocalStamp(iso) {
+      var m = String(iso || "").match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+      if (!m) return iso || "";
+      return Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + " " + m[1] + ", " + m[4] + ":" + m[5] + " PT";
+    }
+
+    function campaignParts(iso, timeZone, hour12) {
+      var bag = {};
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone,
+        day: "numeric", month: "short", year: "numeric",
+        hour: hour12 ? "numeric" : "2-digit",
+        minute: "2-digit",
+        hourCycle: hour12 ? "h12" : "h23"
+      }).formatToParts(new Date(iso)).forEach(function (p) {
+        if (p.type !== "literal") bag[p.type] = p.value;
+      });
+      return bag;
+    }
+
+    function campaignDate(iso) {
+      var p = campaignParts(iso, "UTC", false);
+      return p.day + " " + p.month + " " + p.year;
+    }
+
+    function campaignClock(iso) {
+      var utc = campaignParts(iso, "UTC", false);
+      var pt = campaignParts(iso, "America/Los_Angeles", true);
+      return utc.hour + ":" + utc.minute + " UTC (" + pt.hour + ":" + pt.minute + " " + pt.dayPeriod + " PT)";
+    }
+
+    function renderSource(c) {
+      var note = document.getElementById("source-note");
+      if (!usesEmailList(c)) {
+        note.textContent = "Page views read from the leads page on 9 Dec 2026. Each row is matched to its lead card by microsite URL.";
+        return;
+      }
+      var meta = window.LEADS_12_7_META || {};
+      var stats = emailGroups(currentLeads());
+      var sendState = (stats.waiting + stats.pending) === 0 ? "The email send finished." : "The email send had not finished.";
+      note.textContent = "12/7 campaign is SMS and email. SMS figures from Cindie.ai include activity through " + campaignDate(c.activity_through) + ", " + campaignClock(c.activity_through) + ". Email list and send log read " + formatLocalStamp(meta.read_at) + ". " + sendState + " Page views for this list have not been read.";
+    }
+
+    function renderEmailSummary() {
+      var c = selectedCampaign();
+      var leads = currentLeads();
+      var stats = emailGroups(leads);
+      var remaining = stats.waiting + stats.pending;
+      var pct = function (n) { return (n * 100).toFixed(1) + "%"; };
+      document.getElementById("lede").textContent =
+        "SMS and email. Cindie contacted " + comma(c.leads_contacted) + " of " + comma(c.total_leads) + " leads. " +
+        (remaining
+          ? "The email list has " + comma(stats.addresses) + " addresses: " + comma(stats.sent) + " sent, " + comma(remaining) + " not sent yet."
+          : "The email list has " + comma(stats.addresses) + " addresses, and all of them were sent.");
+      var kpis = [
+        ["Leads", comma(c.total_leads)],
+        ["Contacted, " + pct(c.contact_rate), comma(c.leads_contacted)],
+        ["Delivered", comma(c.messages_delivered)],
+        ["Replied, " + pct(c.reply_rate), comma(c.leads_replied), true],
+        ["Opted out, " + pct(c.opt_out_rate), comma(c.opt_outs)],
+        ["Calls booked", comma(c.calls_booked)]
+      ];
+      document.getElementById("kpis").innerHTML = kpis.map(function (k) {
+        return '<div class="kpi' + (k[2] ? " accent" : "") + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>';
+      }).join("");
+      document.getElementById("note").innerHTML =
+        "<strong>" + comma(c.leads_replied) + " leads replied.</strong> " +
+        comma(c.messages_delivered) + " SMS messages were delivered and " + comma(c.messages_undelivered) + " were undelivered. " +
+        comma(c.messages_delivery_unknown) + " have unknown delivery, and " + comma(c.messages_pending) + " are still pending. " +
+        (remaining
+          ? "The email send is not finished. " + comma(stats.sent) + " addresses were accepted by Mailgun. "
+          : "The email send is finished. All " + comma(stats.addresses) + " addresses were accepted by Mailgun. ") +
+        comma(stats.noSite) + " properties did not get a microsite, so they are not on the email list. " +
+        (stats.sharedAddresses ? comma(stats.sharedAddresses) + " addresses are used by more than one row, and each address is only sent once." : "");
+      var filters = [
+        ["all", "All", leads.length],
+        ["sent", "Sent", leads.filter(function (l) { return l.result === "sent"; }).length],
+        ["waiting", "Not started", leads.filter(function (l) { return l.result === "waiting"; }).length],
+        ["pending", "In flight", leads.filter(function (l) { return l.result === "pending"; }).length],
+        ["no_site", "No microsite", stats.noSite],
+        ["no_email", "No email", stats.noEmail]
+      ];
+      document.getElementById("filters").innerHTML = filters.map(function (f) {
+        return '<button type="button" data-filter="' + f[0] + '" aria-pressed="' + (f[0] === active) + '">' + f[1] + ' ' + comma(f[2]) + '</button>';
+      }).join("");
+    }
+
+    function renderEmailRows() {
+      var shown = currentLeads().filter(matches).sort(function (a, b) {
+        var av = sortValue(a), bv = sortValue(b);
+        if (av < bv) return -1 * sortDir;
+        if (av > bv) return 1 * sortDir;
+        return a.name.localeCompare(b.name);
+      });
+      document.getElementById("rows").innerHTML = shown.map(function (lead) {
+        var when = lead.when ? formatWhen(lead) + " PT" : "Not yet";
+        var email = lead.email ? escapeHtml(lead.email) : "No email";
+        var site = lead.site
+          ? "<a href='" + escapeAttr(lead.site) + "' target='_blank' rel='noopener'>Open</a>"
+          : "No microsite";
+        return "<tr><td>" + escapeHtml(lead.name) + "</td><td>" + email + "</td><td>" + escapeHtml(when) + "</td><td>" + statusChip(lead) + "</td><td>" + site + "</td></tr>";
+      }).join("");
+      document.getElementById("empty").hidden = shown.length !== 0;
+    }
+
+    function renderEmailCampaign(c) {
+      var leads = currentLeads();
+      var stats = emailGroups(leads);
+      var stamped = leads.filter(function (lead) {
+        return lead.when && !lead.when.relative && (lead.result === "sent" || lead.result === "pending");
+      });
+      stamped.sort(function (a, b) {
+        return Date.UTC(a.when.y, a.when.mo - 1, a.when.d, a.when.h, a.when.mi) -
+          Date.UTC(b.when.y, b.when.mo - 1, b.when.d, b.when.h, b.when.mi);
+      });
+      var first = stamped[0] ? formatWhen(stamped[0]) + " PT" : "not started";
+      var last = stamped.length ? formatWhen(stamped[stamped.length - 1]) + " PT" : "not started";
+      var replySec = Math.round(c.median_first_reply_seconds);
+      var replyLabel = Math.floor(replySec / 60) + " min " + String(replySec % 60).padStart(2, "0") + " sec";
+      var report = window.CAMPAIGN || {};
+      var unavailableNames = {
+        applications_completed: "application completions",
+        applications_started: "application starts",
+        calls_requested: "call requests"
+      };
+      var unavailable = Object.keys(report.unavailable_metrics || {}).map(function (key) {
+        return unavailableNames[key] || key.replace(/_/g, " ");
+      }).join(", ");
+      document.getElementById("outreach-title").textContent = "SMS and email";
+      document.getElementById("campaign-sub").textContent =
+        "Cindie campaign " + c.cindie_campaign_name + " sent SMS from " + campaignDate(c.first_sent_at) +
+        ", " + campaignClock(c.first_sent_at) + " to " + campaignDate(c.last_sent_at) + ", " + campaignClock(c.last_sent_at) +
+        ". Figures include activity through " + campaignDate(c.activity_through) + ", " + campaignClock(c.activity_through) + ". " +
+        "Email subject: " + c.subject + ". " +
+        ((stats.waiting + stats.pending) === 0
+          ? "The email list send ran from " + first + " to " + last + "."
+          : "The email list send started at " + first + " and the latest log entry is " + last + ".");
+      var campaignKpis = [
+        ["On the list", comma(stats.addresses)],
+        ["Emails sent", comma(stats.sent), true],
+        ["Not started", comma(stats.waiting)],
+        ["In flight", comma(stats.pending)],
+        ["No microsite", comma(stats.noSite)],
+        ["No email", comma(stats.noEmail)]
+      ];
+      document.getElementById("campaign-kpis").innerHTML = campaignKpis.map(function (k) {
+        return '<div class="kpi' + (k[2] ? " accent" : "") + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>';
+      }).join("");
+      document.getElementById("delivery-title").textContent = "SMS delivery";
+      document.getElementById("delivery-sub").textContent =
+        comma(c.outbound_messages) + " outbound messages were recorded. " +
+        comma(c.messages_delivered) + " were delivered and " + comma(c.messages_undelivered) + " were undelivered. " +
+        comma(c.messages_delivery_unknown) + " have unknown delivery, " + comma(c.messages_pending) + " are pending, and " +
+        comma(c.messages_failed) + " failed.";
+      var delivery = [
+        ["Delivered", c.messages_delivered],
+        ["Undelivered", c.messages_undelivered],
+        ["Unknown", c.messages_delivery_unknown],
+        ["Pending", c.messages_pending],
+        ["Failed", c.messages_failed]
+      ];
+      var deliveryMax = Math.max.apply(null, delivery.map(function (row) { return row[1]; })) || 1;
+      document.getElementById("delivery").innerHTML = delivery.map(function (row) {
+        var width = row[1] === 0 ? 0 : Math.round(row[1] / deliveryMax * 100);
+        return '<div class="bar-row"><span>' + row[0] + '</span><div class="track"><div class="fill' +
+          (row[1] === 0 ? " zero" : row[0] === "Delivered" ? "" : " quiet") +
+          '" style="width:' + width + '%"></div></div><span>' + comma(row[1]) + '</span></div>';
+      }).join("");
+      document.getElementById("facts-title").textContent = "Replies and coverage";
+      document.getElementById("reply-sub").textContent =
+        comma(c.leads_replied) + " leads replied, " + comma(c.leads_without_reply) + " did not, and " +
+        comma(c.positive_response_leads) + " replies were classified as positive.";
+      var facts = [
+        ["First reply", replyLabel + " after the send, after " + c.median_messages_before_reply + " message."],
+        ["Opt-out", comma(c.opt_outs) + " leads opted out, and " + comma(c.currently_opted_out_leads) + " are still opted out."],
+        ["Bookings", comma(c.calls_booked) + " call booked, after a median of " + c.median_messages_before_booking + " messages."],
+        ["Skipped", comma(c.leads_skipped) + " leads were skipped because they lost eligibility."],
+        ["Coverage", "Partial. " + comma(c.coverage.legacy_unlinked_recipients) + " recipients have no linked send record, and " + comma(c.coverage.replies_without_recorded_intent) + " replies have no recorded intent."],
+        ["Not tracked", unavailable + "."],
+        ["Email", ((stats.waiting + stats.pending) === 0 ? "All " + comma(stats.addresses) + " addresses were accepted." : comma(stats.sent) + " addresses were accepted.") + " " + comma(stats.noSite) + " properties had no microsite."],
+        ["Test send", "One test to " + c.test_email + " at " + formatLocalStamp(c.test_sent_at) + ", before the list."],
+        ["Page views", "Not read from the leads page for this list."]
+      ];
+      document.getElementById("facts").innerHTML = facts.map(function (row) {
+        return "<div><dt>" + row[0] + "</dt><dd>" + row[1] + "</dd></div>";
+      }).join("");
+      var meta = window.LEADS_12_7_META || {};
+      document.getElementById("page-foot").textContent =
+        "SMS figures for " + c.campaign_name + " include activity through " + campaignDate(c.activity_through) + ", " + campaignClock(c.activity_through) +
+        ". Email send progress was read from the email log at " + formatLocalStamp(meta.read_at) + ".";
     }
 
     function escapeHtml(s) {
