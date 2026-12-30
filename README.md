@@ -75,3 +75,5 @@ python3 -m http.server 8765
 ```
 
 Open http://127.0.0.1:8765/
+
+The published dashboard is https://jdgrayph.github.io/partners-dashboard/

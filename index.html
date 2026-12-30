@@ -1116,7 +1116,7 @@
     }
     function escapeAttr(s) { return escapeHtml(s).replace(/'/g, "&#39;"); }
 
-    fetch("campaigns.json").then(function (response) {
+    fetch("campaigns.json?v=20261230").then(function (response) {
       if (!response.ok) throw new Error("campaigns.json");
       return response.json();
     }).then(function (items) {
