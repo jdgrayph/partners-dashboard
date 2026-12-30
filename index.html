@@ -462,9 +462,9 @@
     </div>
   </main>
   <footer id="page-foot"></footer>
-  <script src="data/leads.js"></script>
-  <script src="data/leads-12-7.js"></script>
-  <script src="data/campaign.js"></script>
+  <script src="data/leads.js?v=20261230"></script>
+  <script src="data/leads-12-7.js?v=20261230"></script>
+  <script src="data/campaign.js?v=20261230"></script>
   <script>
     const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const DEFAULT_CAMPAIGN_ID = "reporting-partners-pricehubble-9-30";
@@ -477,8 +477,12 @@
       });
     }
     const leadsByCampaign = {};
-    leadsByCampaign[DEFAULT_CAMPAIGN_ID] = withWhen(window.LEADS);
-    leadsByCampaign[EMAIL_CAMPAIGN_ID] = withWhen(window.LEADS_12_7);
+    var catalog = [];
+
+    function rowsForDataSet(dataSet) {
+      if ((dataSet || "").indexOf("12-7") !== -1) return window.LEADS_12_7 || [];
+      return window.LEADS || [];
+    }
 
     function parseWhen(raw) {
       if (!raw || raw === "-") return null;
@@ -532,7 +536,11 @@
     }
 
     function selectedCampaign() {
-      return campaigns.filter(function (item) { return item.campaign_id === campaignSelect.value; })[0];
+      var item = campaigns.filter(function (row) { return row.campaign_id === campaignSelect.value; })[0];
+      if (!item) return item;
+      var listed = catalog.filter(function (row) { return row.campaign_id === item.campaign_id; })[0];
+      if (!listed) return item;
+      return Object.assign({}, item, { campaign_name: listed.campaign_name });
     }
 
     function campaignChannel(c) {
@@ -705,7 +713,7 @@
     function matches(lead) {
       if (usesEmailList(selectedCampaign())) {
         if (active === "opened" && !(lead.views > 0)) return false;
-        if (active === "unread" && lead.viewsRead !== false) return false;
+        if (active === "unread" && !(lead.site && lead.viewsRead === false)) return false;
         if (active !== "all" && active !== "opened" && active !== "unread" && lead.result !== active) return false;
         if (!query) return true;
         return (lead.name + " " + (lead.email || "") + " " + (lead.street || "")).toLowerCase().indexOf(query) !== -1;
@@ -762,12 +770,6 @@
 
     var campaigns = (window.CAMPAIGN && window.CAMPAIGN.campaigns) || [];
     var campaignSelect = document.getElementById("campaign-select");
-    campaignSelect.innerHTML = campaigns.map(function (c) {
-      return '<option value="' + escapeAttr(c.campaign_id) + '">' + escapeHtml(c.campaign_name) + '</option>';
-    }).join("");
-    campaignSelect.value = campaigns.some(function (c) { return c.campaign_id === DEFAULT_CAMPAIGN_ID; })
-      ? DEFAULT_CAMPAIGN_ID
-      : (campaigns[0] ? campaigns[0].campaign_id : "");
     campaignSelect.addEventListener("change", function () {
       active = "all";
       query = "";
@@ -781,6 +783,24 @@
       }
       renderPage();
     });
+
+    function fillCampaignSelect(items) {
+      catalog = items || [];
+      var options = catalog.length ? catalog : campaigns;
+      campaignSelect.innerHTML = options.map(function (c) {
+        return '<option value="' + escapeAttr(c.campaign_id) + '">' + escapeHtml(c.campaign_name) + '</option>';
+      }).join("");
+      campaignSelect.value = options.some(function (c) { return c.campaign_id === DEFAULT_CAMPAIGN_ID; })
+        ? DEFAULT_CAMPAIGN_ID
+        : (options[0] ? options[0].campaign_id : "");
+      catalog.forEach(function (item) {
+        leadsByCampaign[item.campaign_id] = withWhen(rowsForDataSet(item.data_set));
+      });
+      if (!catalog.length) {
+        leadsByCampaign[DEFAULT_CAMPAIGN_ID] = withWhen(window.LEADS);
+        leadsByCampaign[EMAIL_CAMPAIGN_ID] = withWhen(window.LEADS_12_7);
+      }
+    }
 
     function renderPage() {
       var c = selectedCampaign();
@@ -1096,7 +1116,16 @@
     }
     function escapeAttr(s) { return escapeHtml(s).replace(/'/g, "&#39;"); }
 
-    renderPage();
+    fetch("campaigns.json").then(function (response) {
+      if (!response.ok) throw new Error("campaigns.json");
+      return response.json();
+    }).then(function (items) {
+      fillCampaignSelect(items);
+      renderPage();
+    }).catch(function () {
+      fillCampaignSelect([]);
+      renderPage();
+    });
   </script>
 </body>
 </html>

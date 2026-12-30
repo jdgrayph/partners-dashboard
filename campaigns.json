@@ -1,0 +1,12 @@
+[
+  {
+    "campaign_id": "reporting-partners-pricehubble-9-30",
+    "campaign_name": "Partners Mortgage PriceHubble 9/30 list",
+    "data_set": "data/leads.js"
+  },
+  {
+    "campaign_id": "email-partners-pricehubble-12-7",
+    "campaign_name": "Partners Mortgage PriceHubble 12/7",
+    "data_set": "data/leads-12-7.js"
+  }
+]
